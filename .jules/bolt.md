@@ -1,0 +1,3 @@
+## 2024-04-23 - [os.LookupEnv bottleneck in tight loops/hot paths]
+**Learning:** `os.LookupEnv` uses a global lock under the hood in Go (`syscall.Getenv` mapping). Calling it on every request (like retrieving `JWT_SECRET` for each token validation) introduces lock contention and significant latency overhead (~40-90ns per call vs <1ns for cached variable). Furthermore, `init()` can be dangerous if `.env` is loaded in `main()`, because `init()` runs BEFORE `main()`.
+**Action:** Always cache environment variables retrieved during application lifecycle, specially inside frequently called functions (like middleware, authentications, hot loops). Use `sync.Once` to lazily fetch and store them locally, avoiding initialization order issues.
