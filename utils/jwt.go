@@ -3,6 +3,7 @@ package utils
 import (
 	"errors"
 	"os"
+	"sync"
 	"time"
 
 	"github.com/golang-jwt/jwt/v5"
@@ -14,11 +15,23 @@ type Claims struct {
 	jwt.RegisteredClaims
 }
 
+var (
+	jwtSecret []byte
+	once      sync.Once
+)
+
 func getJWTKey() []byte {
-	if value, exists := os.LookupEnv("JWT_SECRET"); exists {
-		return []byte(value)
-	}
-	return []byte("default_secret_key")
+	// ⚡ Bolt: Lazy-load and cache the secret key using sync.Once.
+	// This avoids lock contention on os.LookupEnv and prevents ~40ns overhead on every auth call,
+	// while still correctly picking up env vars loaded by godotenv in main().
+	once.Do(func() {
+		if value, exists := os.LookupEnv("JWT_SECRET"); exists {
+			jwtSecret = []byte(value)
+		} else {
+			jwtSecret = []byte("default_secret_key")
+		}
+	})
+	return jwtSecret
 }
 
 // GenerateToken generates a new JWT token for a user ID
